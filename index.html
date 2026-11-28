@@ -2303,6 +2303,9 @@ document.addEventListener("touchstart", function(e){
         <option value="">All Sources</option><option value="instagram">Instagram</option><option value="indiamart">IndiaMart</option>
         <option value="websearch">Web Research</option><option value="visiting_card">Visiting Card</option><option value="manual">Manual</option>
       </select>
+      <select class="sel" id="crm-f-agent" onchange="window.__crmShown=60;R.crm()" style="width:130px;font-size:13px">
+        <option value="">All Agents</option><option value="Baba Ji">🧔 Baba Ji</option><option value="Aman">Aman</option><option value="Raman">Raman</option><option value="Honey">Honey</option><option value="__none">No Agent</option>
+      </select>
       <select class="sel" id="crm-f-interest" onchange="R.crm()" style="width:150px;font-size:13px">
         <option value="">All Interest</option>
         <option value="hot">🔥 Hot Lead</option>
@@ -2439,8 +2442,8 @@ document.addEventListener("touchstart", function(e){
 
 <script>
 // ── BUILD VERSION (auto-updated on each push) ──
-const BUILD_STAMP = "7 Nov 2026 · AURA player sponsorship";
-const BUILD_ID = "20261121130000";
+const BUILD_STAMP = "28 Nov 2026 · CRM agent filter + Baba Ji dealers";
+const BUILD_ID = "20261128110000";
 
 // One-time: ensure secure ledger opens in the working full-page mode
 try{ if(localStorage.getItem("lg_full_reset_v2")!=="1"){ localStorage.removeItem("lg_full"); localStorage.setItem("lg_full_reset_v2","1"); } }catch(e){}// paint the build stamp into the dashboard as soon as the DOM is ready
@@ -4147,6 +4150,7 @@ const R={
     const fP  = document.getElementById("crm-f-priority")?.value||"";
     const fS  = document.getElementById("crm-f-source")?.value||"";
     const fI  = document.getElementById("crm-f-interest")?.value||"";
+    const fA  = document.getElementById("crm-f-agent")?.value||"";
     const sortBy = document.getElementById("crm-sort")?.value||"interest";
 
     // Subtitle
@@ -4187,7 +4191,7 @@ const R={
       const el = document.getElementById("segn-"+s);
       if(el) el.textContent = all.filter(c=>inSeg(c,s)).length.toLocaleString();
     });
-    if(tab==="pending")     list = list.filter(c=>c.status==="pending" && !c.isKri);
+    if(tab==="pending")     list = list.filter(c=>c.status==="pending" && (!c.isKri || fA));
     else if(tab==="done")   list = list.filter(c=>c.status==="done");
     else if(tab==="hot")    list = list.filter(c=>c.interest==="hot"||c.interest==="warm");
     else if(tab==="kri")    list = list.filter(c=>c.isKri);
@@ -4198,7 +4202,8 @@ const R={
     if(fP)    list = list.filter(c=>c.priority===fP);
     if(fS)    list = list.filter(c=>c.source===fS);
     if(fI)    list = list.filter(c=>(c.interest||"")===fI);
-    if(sq)    list = list.filter(c=>((c.name||"")+(c.phone||"")+(c.address||"")+(c.city||"")+(c.note||"")).toLowerCase().includes(sq));
+    if(fA)    list = list.filter(c=> fA==="__none" ? !c.agent : c.agent===fA);
+    if(sq)    list = list.filter(c=>((c.name||"")+(c.phone||"")+(c.address||"")+(c.city||"")+(c.state||"")+(c.note||"")+(c.userNotes||"")).toLowerCase().includes(sq));
 
     // Stats
     const segAll = all.filter(c=>inSeg(c,seg));
@@ -4244,7 +4249,7 @@ const R={
             <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
               <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:12px;background:${PRI_COL[c.priority]||"var(--muted)"}18;color:${PRI_COL[c.priority]||"var(--muted)"}">${c.priority||"—"}</span>
               ${c.isKri?'<span class="pill" style="font-size:10px;background:linear-gradient(90deg,#c8860a,#f6d860);color:#1a1200;font-weight:800">⭐ KRI</span>':""}
-              <span style="font-size:10px;color:var(--dim)">${SRC[c.source]||c.source}</span>
+              <span style="font-size:10px;color:var(--dim)">${SRC[c.source]||c.source}</span>${c.agent?`<span class="pill" style="font-size:10px;background:var(--ac);color:#fff">🧑‍💼 ${c.agent}</span>`:""}
             </div>
             <span style="font-size:13px">${FLAGS[c.country]||"🌐"}</span>
           </div>
@@ -9789,7 +9794,7 @@ function setCrmTab(t){
   R.crm();
 }
 function clearCrmFilters(){
-  ["crm-search","crm-f-country","crm-f-city","crm-f-priority","crm-f-source","crm-f-interest"].forEach(id=>{
+  ["crm-search","crm-f-country","crm-f-city","crm-f-priority","crm-f-source","crm-f-interest","crm-f-agent"].forEach(id=>{
     const e=document.getElementById(id); if(e) e.value="";
   });
   window.__crmShown = 60;
@@ -10015,6 +10020,8 @@ function openCrmDetail(id){
           <option value="no_number"    ${c.status==="no_number"?"selected":""}>🚫 No Number</option>
         </select></div>
     </div>
+    <div style="margin-bottom:10px"><label style="font-size:12px;color:var(--dim)">Agent</label>
+      <select class="sel" id="crm-agent" style="width:100%"><option value="">— No Agent —</option>${["Baba Ji","Aman","Raman","Honey"].map(a=>`<option value="${a}" ${c.agent===a?"selected":""}>${a}</option>`).join("")}</select></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:14px;cursor:pointer">
       <input type="checkbox" id="crm-kri" ${c.isKri?"checked":""} style="width:16px;height:16px"> ⭐ Mark as KRI Customer
     </label>
@@ -10046,6 +10053,7 @@ function saveCrmDetail(id){
   }
   c.status    = document.getElementById("crm-status").value;
   c.isKri     = document.getElementById("crm-kri").checked;
+  { const ag=document.getElementById("crm-agent"); if(ag){ if(ag.value) c.agent=ag.value; else delete c.agent; } }
   saveCrmContact(id); flushNow();
   closeCrmMo(); R.crm();
 }
