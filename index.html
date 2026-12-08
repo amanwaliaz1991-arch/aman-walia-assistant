@@ -1407,11 +1407,23 @@ document.addEventListener("touchstart", function(e){
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <select class="sel" id="ord-status-f" onchange="R.orders()" style="width:150px">
         <option value="">All Status</option>
-        <option value="dispatched">Dispatched</option>
-        <option value="cod_pending">COD Pending</option>
-        <option value="chq_received">Cheque Received</option>
-        <option value="chq_cleared">Cheque Cleared</option>
-        <option value="done">Done ✓</option>
+        <optgroup label="Stage">
+        <option value="pending">📝 To Make</option>
+        <option value="processing">🔨 In Production</option>
+        <option value="packed">📦 Packed</option>
+        <option value="dispatched">🚚 Dispatched</option>
+        <option value="cod_pending">💳 COD Pending</option>
+        <option value="chq_received">📬 Cheque Received</option>
+        <option value="chq_cleared">✅ Cheque Cleared</option>
+        <option value="done">🏁 Done</option>
+        </optgroup>
+        <optgroup label="Groups">
+        <option value="grp:critical">🔴 Critical (open)</option>
+        <option value="grp:premake">To Make / Making</option>
+        <option value="grp:cod">COD Pending (incl. Dispatched)</option>
+        <option value="grp:cleared">Cleared + Done</option>
+        <option value="grp:open">All Open (not Done)</option>
+        </optgroup>
       </select>
       <select class="sel" id="ord-agent-f" onchange="R.orders()" style="width:120px">
         <option value="">All Agents</option>
@@ -1429,7 +1441,7 @@ document.addEventListener("touchstart", function(e){
   <div class="g4" id="ord-stats" style="margin-bottom:14px"></div>
 
   <!-- Pipeline view -->
-  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px" id="ord-pipeline"></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px" id="ord-pipeline"></div>
 
   <!-- Main table -->
   <div class="card">
@@ -2443,7 +2455,7 @@ document.addEventListener("touchstart", function(e){
 <script>
 // ── BUILD VERSION (auto-updated on each push) ──
 const BUILD_STAMP = "3 Dec 2026 · CRM capacity 12,000";
-const BUILD_ID = "20261203173800";
+const BUILD_ID = "20261208105000";
 
 // One-time: ensure secure ledger opens in the working full-page mode
 try{ if(localStorage.getItem("lg_full_reset_v2")!=="1"){ localStorage.removeItem("lg_full"); localStorage.setItem("lg_full_reset_v2","1"); } }catch(e){}// paint the build stamp into the dashboard as soon as the DOM is ready
@@ -2737,6 +2749,7 @@ const ddC=d=>{if(!d)return"";const diff=Math.floor((new Date(d)-new Date())/8640
 const priP={critical:'<span class="pill pr">🔴 Critical</span>',high:'<span class="pill po">🟠 High</span>',medium:'<span class="pill py">🟡 Medium</span>',med:'<span class="pill py">🟡 Med</span>',low:'<span class="pill pt2">🟢 Low</span>'};
 const stP={pending:'<span class="pill py">Pending</span>',processing:'<span class="pill pb">Processing</span>',packed:'<span class="pill ps">Packed</span>',dispatched:'<span class="pill pt2">Dispatched</span>',done:'<span class="pill pg">Done ✓</span>',good:'<span class="pill pg">Good ✓</span>',watch:'<span class="pill py">Watch</span>',blocked:'<span class="pill pr">Blocked</span>',partial:'<span class="pill ps">Partial</span>',collected:'<span class="pill pg">Collected ✓</span>',filed:'<span class="pill pg">Filed ✓</span>',active:'<span class="pill pr">Active</span>',resolved:'<span class="pill pg">Resolved ✓</span>',open:'<span class="pill pr">Open</span>',idea:'<span class="pill pb">💡 Idea</span>',testing:'<span class="pill py">🔬 Testing</span>',approved:'<span class="pill pg">✅ Approved</span>',implemented:'<span class="pill pt2">🚀 Done</span>',planned:'<span class="pill ps">📋 Planned</span>',in_progress:'<span class="pill py">🔄 In Progress</span>',future:'<span class="pill pp">⏳ Future</span>',sell_off:'<span class="pill po">Sell Off</span>',scrap:'<span class="pill pr">Scrap</span>',hold:'<span class="pill py">Hold</span>'};
 const sp=s=>stP[s]||`<span class="pill pb">${s}</span>`;
+function ordSetFilter(v){const el=document.getElementById("ord-status-f");if(!el)return;el.value=(v&&el.value!==v)?v:"";R.orders();}
 const sc=(c,l,v,s="")=>`<div class="stat" style="--c:${c}"><div class="stat-lbl">${l}</div><div class="stat-val" style="color:${c}">${v}</div>${s?`<div class="stat-sub">${s}</div>`:""}</div>`;
 const ab=(ef,df)=>`<button class="btn-e" onclick="${ef}">✏️</button> <button class="btn-d" onclick="${df}">🗑</button>`;
 const mb=(l,fn,c="btn-u")=>`<button class="${c}" onclick="${fn}">${l}</button>`;
@@ -3558,8 +3571,16 @@ const R={
     const sf = document.getElementById("ord-status-f")?.value||"";
     const af = document.getElementById("ord-agent-f")?.value||"";
     const sq = (document.getElementById("ord-search")?.value||"").toLowerCase();
+    const grp = {
+      "grp:critical": o=>o.pri==="critical"&&o.status!=="done",
+      "grp:premake":  o=>["pending","processing","packed"].includes(o.status),
+      "grp:cod":      o=>o.status==="cod_pending"||o.status==="dispatched",
+      "grp:cleared":  o=>o.status==="chq_cleared"||o.status==="done",
+      "grp:open":     o=>o.status!=="done"
+    };
+    const stMatch = o=> !sf || (grp[sf] ? grp[sf](o) : o.status===sf);
     const list = D.orders.filter(o=>
-      (!sf||o.status===sf) &&
+      stMatch(o) &&
       (!af||o.agent===af) &&
       (!sq||(o.party+o.inv+o.trackNo).toLowerCase().includes(sq))
     );
@@ -3586,11 +3607,16 @@ const R={
     const preDispatch = D.orders.filter(o=>["pending","processing","packed"].includes(o.status)).length;
     const critical = D.orders.filter(o=>o.pri==="critical"&&o.status!=="done").length;
     const cleared = D.orders.filter(o=>o.status==="chq_cleared"||o.status==="done").length;
+    // Clickable filter cards: click to filter, click again to show all
+    const fc = (key,c,l,v)=>{
+      const on = sf===key;
+      return `<div class="stat" style="--c:${c};cursor:pointer;${on?`outline:3px solid ${c};outline-offset:-3px`:""}" onclick="ordSetFilter('${key}')" title="${on?"Click to show all orders":"Click to filter"}"><div class="stat-lbl">${l}${on?" ✓":""}</div><div class="stat-val" style="color:${c}">${v}</div></div>`;
+    };
     document.getElementById("ord-stats").innerHTML =
-      sc("var(--red)","🔴 Critical",critical) +
-      sc("var(--purple)","To Make / Making",preDispatch) +
-      sc("var(--orange)","COD Pending",fa(D.orders.filter(o=>o.status==="cod_pending"||o.status==="dispatched").reduce((s,o)=>s+(o.codAmt||0),0))) +
-      sc("var(--green)","Cleared",cleared+" orders");
+      fc("grp:critical","var(--red)","🔴 Critical",critical) +
+      fc("grp:premake","var(--purple)","To Make / Making",preDispatch) +
+      fc("grp:cod","var(--orange)","COD Pending",fa(D.orders.filter(o=>o.status==="cod_pending"||o.status==="dispatched").reduce((s,o)=>s+(o.codAmt||0),0))) +
+      fc("grp:cleared","var(--green)","Cleared",cleared+" orders");
 
     // Pipeline
     const stages = ["pending","processing","packed","dispatched","cod_pending","chq_received","chq_cleared","done"];
@@ -3599,8 +3625,9 @@ const R={
     document.getElementById("ord-pipeline").innerHTML = stages.map(s=>{
       const cnt = D.orders.filter(o=>o.status===s).length;
       const val = D.orders.filter(o=>o.status===s).reduce((sum,o)=>sum+(o.invVal||0),0);
-      return `<div class="stat" style="--c:${stageColors[s]};cursor:pointer;text-align:center" onclick="document.getElementById('ord-status-f').value='${s}';R.orders()">
-        <div class="stat-lbl">${stageNames[s]}</div>
+      const on = sf===s;
+      return `<div class="stat" style="--c:${stageColors[s]};cursor:pointer;text-align:center;${on?`outline:3px solid ${stageColors[s]};outline-offset:-3px`:""}" onclick="ordSetFilter('${s}')" title="${on?"Click to show all orders":"Click to filter"}">
+        <div class="stat-lbl">${stageNames[s]}${on?" ✓":""}</div>
         <div class="stat-val" style="color:${stageColors[s]};font-size:22px">${cnt}</div>
         <div class="stat-sub">${val?fa(val):""}</div>
       </div>`;
@@ -3619,7 +3646,7 @@ const R={
     // Table
     const tbody = document.getElementById("ord-body");
     const empty = document.getElementById("ord-empty");
-    if(!list.length){tbody.innerHTML="";empty.style.display="block";return;}
+    if(!list.length){tbody.innerHTML="";const ce=document.getElementById("ord-cards");if(ce)ce.innerHTML="";empty.innerHTML=D.orders.length?'<div class="em">🔍</div>No orders in this stage. <a href="#" onclick="ordSetFilter(\'\');return false">Show all orders</a>':'<div class="em">📦</div>No orders yet. Add your first order.';empty.style.display="block";return;}
     empty.style.display="none";
 
     tbody.innerHTML = list.map(o=>{
